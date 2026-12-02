@@ -1,0 +1,485 @@
+===== product.js =====
+class Product {
+    constructor(id, name, price, category) {
+        this.id = id;
+        this.name = name;
+        this.price = price;
+        this.category = category;
+    }
+
+    applyDiscount(percent = 10) {
+        this.price -= this.price * percent / 100;
+    }
+
+    displayDetails() {
+        return `ID: ${this.id} | Name: ${this.name} | Price: ₹${this.price.toFixed(2)} | Category: ${this.category}`;
+    }
+}
+
+const products = [
+    new Product(1, "Laptop", 55000, "Electronics"),
+    new Product(2, "Mouse", 800, "Accessories"),
+    new Product(3, "Keyboard", 1500, "Accessories"),
+    new Product(4, "Headphones", 2200, "Electronics")
+];
+
+products[0].applyDiscount(10);
+
+const expensiveProducts = products.filter(product => product.price > 1000);
+expensiveProducts.forEach(product => console.log(product.displayDetails()));
+
+
+===== student-form.html =====
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Student Registration</title>
+    <style>
+        input { display: block; margin: 6px 0 12px; padding: 8px; }
+        .error { color: red; }
+    </style>
+</head>
+<body>
+    <form id="studentForm">
+        <label>Name</label>
+        <input id="name" type="text">
+        <small id="nameError" class="error"></small>
+
+        <label>Email</label>
+        <input id="email" type="text">
+        <small id="emailError" class="error"></small>
+
+        <label>Phone</label>
+        <input id="phone" type="text">
+        <small id="phoneError" class="error"></small>
+
+        <label>Password</label>
+        <input id="password" type="password">
+        <small id="passwordError" class="error"></small>
+
+        <button type="submit">Register</button>
+    </form>
+    <p id="message"></p>
+
+    <script>
+        const form = document.getElementById("studentForm");
+
+        const rules = {
+            name: /^[A-Za-z]+(?:\s+[A-Za-z]+)*$/,
+            email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+            phone: /^\d{10}$/,
+            password: /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/
+        };
+
+        const errorMessages = {
+            name: "Enter alphabets only.",
+            email: "Enter a valid email address.",
+            phone: "Phone number must contain exactly 10 digits.",
+            password: "Password must contain an uppercase letter, a number and a special character."
+        };
+
+        form.addEventListener("submit", function (event) {
+            event.preventDefault();
+            let isValid = true;
+
+            Object.keys(rules).forEach(function (field) {
+                const input = document.getElementById(field);
+                const error = document.getElementById(field + "Error");
+                const valid = rules[field].test(input.value.trim());
+
+                input.style.border = valid ? "2px solid green" : "2px solid red";
+                error.textContent = valid ? "" : errorMessages[field];
+
+                if (!valid) isValid = false;
+            });
+
+            document.getElementById("message").textContent =
+                isValid ? "Registration successful!" : "Please correct the errors.";
+        });
+    </script>
+</body>
+</html>
+
+
+===== library.js =====
+const readline = require("readline/promises");
+const { stdin, stdout } = require("process");
+
+class Book {
+    constructor(title, author, ISBN) {
+        this.title = title;
+        this.author = author;
+        this.ISBN = ISBN;
+        this.isIssued = false;
+    }
+
+    issueBook() {
+        if (this.isIssued) {
+            console.log("This book is already issued.");
+            return;
+        }
+        this.isIssued = true;
+        console.log(`${this.title} has been issued.`);
+    }
+
+    returnBook() {
+        if (!this.isIssued) {
+            console.log("This book was not issued.");
+            return;
+        }
+        this.isIssued = false;
+        console.log(`${this.title} has been returned.`);
+    }
+}
+
+async function main() {
+    const books = [
+        new Book("The Alchemist", "Paulo Coelho", "101"),
+        new Book("Wings of Fire", "A. P. J. Abdul Kalam", "102"),
+        new Book("Atomic Habits", "James Clear", "103")
+    ];
+
+    console.log("Available books:");
+    books.filter(book => !book.isIssued).forEach(book => {
+        console.log(`${book.title} | ${book.author} | ISBN: ${book.ISBN}`);
+    });
+
+    const rl = readline.createInterface({ input: stdin, output: stdout });
+    const isbn = await rl.question("Enter ISBN to issue a book: ");
+    const selectedBook = books.find(book => book.ISBN === isbn.trim());
+
+    if (selectedBook) {
+        selectedBook.issueBook();
+    } else {
+        console.log("Book not found.");
+    }
+
+    rl.close();
+}
+
+main();
+
+
+===== form-builder.html =====
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Custom Form Builder</title>
+</head>
+<body>
+    <div id="formContainer"></div>
+    <pre id="result"></pre>
+
+    <script>
+        class FormBuilder {
+            constructor(fields, container) {
+                this.fields = fields;
+                this.container = container;
+                this.createForm();
+            }
+
+            createForm() {
+                const inputs = this.fields.map(field => `
+                    <label for="${field.name}">${field.label}</label>
+                    <input
+                        type="${field.type}"
+                        id="${field.name}"
+                        name="${field.name}"
+                        required
+                    >
+                `).join("");
+
+                this.container.innerHTML = `
+                    <form id="dynamicForm">
+                        ${inputs}
+                        <button type="submit">Submit</button>
+                    </form>
+                `;
+
+                document.getElementById("dynamicForm")
+                    .addEventListener("submit", event => {
+                        event.preventDefault();
+                        const data = this.getFormData();
+                        document.getElementById("result").textContent =
+                            JSON.stringify(data, null, 2);
+                    });
+            }
+
+            getFormData() {
+                const form = document.getElementById("dynamicForm");
+                return Object.fromEntries(new FormData(form).entries());
+            }
+        }
+
+        const fields = [
+            { type: "text", label: "Username", name: "username" },
+            { type: "email", label: "Email", name: "email" },
+            { type: "password", label: "Password", name: "password" }
+        ];
+
+        new FormBuilder(fields, document.getElementById("formContainer"));
+    </script>
+</body>
+</html>
+
+
+===== movie-booking.html =====
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Movie Ticket Booking</title>
+    <style>
+        input { display: block; margin: 6px 0 12px; padding: 8px; }
+        .error { color: red; }
+    </style>
+</head>
+<body>
+    <form id="bookingForm">
+        <label>Name</label>
+        <input id="name" type="text">
+        <label>Email</label>
+        <input id="email" type="text">
+        <label>Seats (1 to 10)</label>
+        <input id="seats" type="number" min="1" max="10">
+        <button type="submit">Book Ticket</button>
+    </form>
+
+    <p id="message" class="error"></p>
+    <pre id="ticket"></pre>
+
+    <script>
+        document.getElementById("bookingForm").addEventListener("submit", function (event) {
+            event.preventDefault();
+
+            const name = document.getElementById("name").value.trim();
+            const email = document.getElementById("email").value.trim();
+            const seats = Number(document.getElementById("seats").value);
+
+            const nameValid = /^[A-Za-z]+(?:\s+[A-Za-z]+)*$/.test(name);
+            const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+            const seatsValid = Number.isInteger(seats) && seats >= 1 && seats <= 10;
+
+            if (!nameValid || !emailValid || !seatsValid) {
+                document.getElementById("message").textContent =
+                    "Enter a valid name, email and seat count (1 to 10).";
+                document.getElementById("ticket").textContent = "";
+                return;
+            }
+
+            const booking = { name, email, seats };
+            document.getElementById("message").textContent = "Booking successful!";
+            document.getElementById("ticket").textContent =
+                "MOVIE TICKET\n" +
+                `Name: ${booking.name}\n` +
+                `Email: ${booking.email}\n` +
+                `Seats: ${booking.seats}`;
+        });
+    </script>
+</body>
+</html>
+
+
+===== employee.js =====
+class Employee {
+    constructor(id, name, department, monthlySalary) {
+        this.id = id;
+        this.name = name;
+        this.department = department;
+        this.monthlySalary = monthlySalary;
+    }
+
+    applyBonus(percent) {
+        this.monthlySalary += this.monthlySalary * percent / 100;
+    }
+
+    getAnnualSalary() {
+        return this.monthlySalary * 12;
+    }
+}
+
+const employees = [
+    new Employee(1, "Aman", "IT", 40000),
+    new Employee(2, "Riya", "HR", 35000),
+    new Employee(3, "Rahul", "Sales", 30000),
+    new Employee(4, "Neha", "IT", 45000),
+    new Employee(5, "Karan", "Finance", 50000)
+];
+
+employees.forEach(employee => employee.applyBonus(10));
+
+employees.forEach(employee => {
+    console.log(
+        `${employee.name} | ${employee.department} | Annual Salary: ₹${employee.getAnnualSalary()}`
+    );
+});
+
+const totalAnnualPayout = employees.reduce(
+    (total, employee) => total + employee.getAnnualSalary(),
+    0
+);
+
+console.log(`Total Annual Payout: ₹${totalAnnualPayout}`);
+
+
+===== login-validation.html =====
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Login Validation</title>
+    <style>
+        input { display: block; margin: 6px 0 12px; padding: 8px; }
+        .error { color: red; }
+    </style>
+</head>
+<body>
+    <form id="loginForm">
+        <label>Username</label>
+        <input id="username" type="text">
+        <small id="usernameError" class="error"></small>
+
+        <label>Password</label>
+        <input id="password" type="password">
+        <small id="passwordError" class="error"></small>
+
+        <button type="submit">Login</button>
+    </form>
+    <p id="message"></p>
+
+    <script>
+        document.getElementById("loginForm").addEventListener("submit", function (event) {
+            event.preventDefault();
+
+            const username = document.getElementById("username").value;
+            const password = document.getElementById("password").value;
+
+            const usernameValid = /^.{5,}$/.test(username);
+            const passwordValid =
+                /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(password);
+
+            document.getElementById("usernameError").textContent =
+                usernameValid ? "" : "Username must be at least 5 characters long.";
+
+            document.getElementById("passwordError").textContent =
+                passwordValid ? "" :
+                "Password must be at least 8 characters and include uppercase, lowercase, number and special character.";
+
+            document.getElementById("username").style.border =
+                usernameValid ? "2px solid green" : "2px solid red";
+
+            document.getElementById("password").style.border =
+                passwordValid ? "2px solid green" : "2px solid red";
+
+            document.getElementById("message").textContent =
+                usernameValid && passwordValid ? "Login validation successful!" : "";
+        });
+    </script>
+</body>
+</html>
+
+
+===== object-updater.html =====
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Dynamic Object Updater</title>
+</head>
+<body>
+    <form id="userForm">
+        <label>Name</label>
+        <input id="name" type="text" value="John" required>
+        <label>Email</label>
+        <input id="email" type="email" value="john@mail.com" required>
+        <label>Age</label>
+        <input id="age" type="number" value="21" required>
+        <button type="submit">Update User</button>
+    </form>
+
+    <h3>Updated User Object</h3>
+    <pre id="output"></pre>
+
+    <script>
+        const user = {
+            name: "John",
+            email: "john@mail.com",
+            age: 21
+        };
+
+        function displayUser() {
+            document.getElementById("output").textContent =
+                JSON.stringify(user, null, 2);
+        }
+
+        document.getElementById("userForm").addEventListener("submit", function (event) {
+            event.preventDefault();
+
+            user.name = document.getElementById("name").value.trim();
+            user.email = document.getElementById("email").value.trim();
+            user.age = Number(document.getElementById("age").value);
+
+            displayUser();
+        });
+
+        displayUser();
+    </script>
+</body>
+</html>
+
+
+===== shopping-cart.js =====
+class Cart {
+    constructor() {
+        this.items = [];
+    }
+
+    addItem(name, price, quantity) {
+        this.items.push({ name, price, quantity });
+    }
+
+    getTotal() {
+        return this.items.reduce(
+            (total, item) => total + item.price * item.quantity,
+            0
+        );
+    }
+
+    applyCoupon(couponCode) {
+        const match = couponCode.trim().toUpperCase().match(/^(DISC|SAVE)(\d{1,2})$/);
+
+        if (!match) {
+            return { valid: false, message: "Invalid coupon code." };
+        }
+
+        const discountPercent = Number(match[2]);
+
+        if (discountPercent < 1 || discountPercent > 100) {
+            return { valid: false, message: "Coupon discount must be between 1% and 100%." };
+        }
+
+        const total = this.getTotal();
+        const discount = total * discountPercent / 100;
+
+        return {
+            valid: true,
+            discountPercent,
+            total,
+            discount,
+            finalTotal: total - discount
+        };
+    }
+}
+
+const cart = new Cart();
+cart.addItem("Laptop", 50000, 1);
+cart.addItem("Mouse", 800, 2);
+cart.addItem("Keyboard", 1500, 1);
+
+console.log("Cart Total: ₹" + cart.getTotal());
+
+const result = cart.applyCoupon("SAVE20");
+
+if (result.valid) {
+    console.log(`Discount: ${result.discountPercent}%`);
+    console.log("Final Total: ₹" + result.finalTotal.toFixed(2));
+} else {
+    console.log(result.message);
+}
