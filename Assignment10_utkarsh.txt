@@ -1,0 +1,762 @@
+
+--- q1/db.json ---
+{
+  "products": [
+    { "id": 1, "name": "Laptop", "price": 55000, "image": "https://picsum.photos/id/1/80/80" },
+    { "id": 2, "name": "Mobile Phone", "price": 18000, "image": "https://picsum.photos/id/20/80/80" },
+    { "id": 3, "name": "Headphones", "price": 2500, "image": "https://picsum.photos/id/96/80/80" },
+    { "id": 4, "name": "Smart Watch", "price": 4500, "image": "https://picsum.photos/id/26/80/80" },
+    { "id": 5, "name": "Keyboard", "price": 1200, "image": "https://picsum.photos/id/60/80/80" },
+    { "id": 6, "name": "Gaming Mouse", "price": 999, "image": "https://picsum.photos/id/119/80/80" },
+    { "id": 7, "name": "Laptop Bag", "price": 1500, "image": "https://picsum.photos/id/21/80/80" }
+  ]
+}
+
+--- q1/index.html ---
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Live Product Search</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 30px; }
+    #searchBox { width: 300px; padding: 8px; font-size: 16px; }
+    #loading { display: none; color: blue; margin-top: 10px; }
+    .product { border: 1px solid #ccc; padding: 10px; margin-top: 10px; width: 400px; overflow: hidden; }
+    .product img { float: left; margin-right: 15px; }
+    .error { color: red; }
+  </style>
+</head>
+<body>
+  <h2>Product Search</h2>
+  <input type="text" id="searchBox" placeholder="Type to search products...">
+  <p id="loading">Loading...</p>
+  <div id="result"></div>
+
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
+
+--- q1/script.js ---
+// Q1 - Live search using jQuery AJAX
+// json-server is running on port 3001
+var url = "http://localhost:3001/products";
+var request = null;   // keeps the last ajax request
+
+function search() {
+  var text = $("#searchBox").val();
+
+  // if the old request is still running, stop it
+  if (request) {
+    request.abort();
+  }
+
+  $("#loading").show();
+
+  request = $.ajax({
+    url: url + "?q=" + encodeURIComponent(text),
+    type: "GET",
+    dataType: "json",
+    success: function (products) {
+      showProducts(products);
+    },
+    error: function (xhr, status) {
+      if (status != "abort") {
+        $("#result").html("<p class='error'>Could not load products. Is json-server running?</p>");
+      }
+    },
+    complete: function (xhr, status) {
+      if (status != "abort") {
+        $("#loading").hide();
+      }
+    }
+  });
+}
+
+function showProducts(products) {
+  $("#result").empty();
+
+  // empty response
+  if (products.length == 0) {
+    $("#result").text("No products found");
+    return;
+  }
+
+  for (var i = 0; i < products.length; i++) {
+    var box = $("<div class='product'></div>");
+    box.append($("<img width='80' height='80'>").attr("src", products[i].image));
+    box.append($("<h3></h3>").text(products[i].name));
+    box.append($("<p></p>").text("Price: Rs. " + products[i].price));
+    $("#result").append(box);
+  }
+}
+
+// search on every key press
+$("#searchBox").on("keyup", search);
+
+// show all products when the page opens
+search();
+
+
+======================================================================
+Q2. Employee Status Dashboard (XMLHttpRequest + PATCH)
+======================================================================
+Create a dashboard that displays employees with a toggle switch:
+- JSON Server employees has fields: id, name, status: active/inactive.
+- Use XMLHttpRequest to fetch all employees.
+- Each employee row has a toggle button: Active -> Inactive, Inactive -> Active.
+- On toggle:
+    - Send a PATCH request using XMLHttpRequest.
+    - Immediately update UI to reflect new status.
+- If request fails -> revert UI and show an error message.
+
+--- q2/db.json ---
+{
+  "employees": [
+    { "id": 1, "name": "Rahul Sharma", "status": "active" },
+    { "id": 2, "name": "Priya Singh", "status": "inactive" },
+    { "id": 3, "name": "Amit Verma", "status": "active" },
+    { "id": 4, "name": "Neha Gupta", "status": "active" },
+    { "id": 5, "name": "Karan Mehta", "status": "inactive" },
+    { "id": 6, "name": "Sneha Yadav", "status": "active" }
+  ]
+}
+
+--- q2/index.html ---
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Employee Status Dashboard</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 30px; }
+    table { border-collapse: collapse; width: 500px; }
+    th, td { border: 1px solid #999; padding: 8px; text-align: left; }
+    th { background: #eee; }
+    .active { color: green; font-weight: bold; }
+    .inactive { color: red; font-weight: bold; }
+    #message { color: red; margin: 10px 0; min-height: 20px; }
+  </style>
+</head>
+<body>
+  <h2>Employee Dashboard</h2>
+  <p id="message"></p>
+  <table>
+    <thead>
+      <tr><th>ID</th><th>Name</th><th>Status</th><th>Toggle</th></tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+
+  <script src="script.js"></script>
+</body>
+</html>
+
+--- q2/script.js ---
+// Q2 - Employee dashboard using XMLHttpRequest (GET + PATCH)
+// json-server is running on port 3002
+var url = "http://localhost:3002/employees";
+var employees = [];
+
+// get all employees using XMLHttpRequest
+function loadEmployees() {
+  var xhr = new XMLHttpRequest();
+  xhr.open("GET", url);
+
+  xhr.onload = function () {
+    if (xhr.status == 200) {
+      employees = JSON.parse(xhr.responseText);
+      showEmployees();
+    } else {
+      showMessage("Could not load employees.");
+    }
+  };
+  xhr.onerror = function () {
+    showMessage("Could not load employees. Is json-server running?");
+  };
+
+  xhr.send();
+}
+
+// show the table
+function showEmployees() {
+  var body = document.getElementById("tableBody");
+  body.innerHTML = "";
+
+  for (var i = 0; i < employees.length; i++) {
+    var emp = employees[i];
+    var row = document.createElement("tr");
+
+    var idCell = document.createElement("td");
+    idCell.textContent = emp.id;
+
+    var nameCell = document.createElement("td");
+    nameCell.textContent = emp.name;
+
+    var statusCell = document.createElement("td");
+    statusCell.textContent = emp.status;
+    statusCell.className = emp.status;
+
+    var buttonCell = document.createElement("td");
+    var button = document.createElement("button");
+    if (emp.status == "active") {
+      button.textContent = "Make Inactive";
+    } else {
+      button.textContent = "Make Active";
+    }
+    button.setAttribute("data-id", emp.id);
+    button.onclick = function () {
+      toggleStatus(this.getAttribute("data-id"));
+    };
+    buttonCell.appendChild(button);
+
+    row.appendChild(idCell);
+    row.appendChild(nameCell);
+    row.appendChild(statusCell);
+    row.appendChild(buttonCell);
+    body.appendChild(row);
+  }
+}
+
+function showMessage(text) {
+  document.getElementById("message").textContent = text;
+}
+
+// change the status of one employee
+function toggleStatus(id) {
+  // find the employee
+  var emp = null;
+  for (var i = 0; i < employees.length; i++) {
+    if (employees[i].id == id) {
+      emp = employees[i];
+    }
+  }
+
+  var oldStatus = emp.status;
+  var newStatus = "active";
+  if (oldStatus == "active") {
+    newStatus = "inactive";
+  }
+
+  // change the screen immediately
+  emp.status = newStatus;
+  showMessage("");
+  showEmployees();
+
+  // send PATCH request to save it
+  var xhr = new XMLHttpRequest();
+  xhr.open("PATCH", url + "/" + id);
+  xhr.setRequestHeader("Content-Type", "application/json");
+
+  // if the request fails, go back to the old status
+  function undo() {
+    emp.status = oldStatus;
+    showEmployees();
+    showMessage("Error: could not update " + emp.name + ". Status is restored.");
+  }
+
+  xhr.onload = function () {
+    if (xhr.status < 200 || xhr.status >= 300) {
+      undo();
+    }
+  };
+  xhr.onerror = undo;
+
+  xhr.send(JSON.stringify({ status: newStatus }));
+}
+
+loadEmployees();
+
+
+======================================================================
+Q3. Task Manager With Filters (jQuery AJAX + Query Params)
+======================================================================
+Create a Task Manager using /tasks with fields: id, title, priority, completed.
+- GET /tasks and show in list format.
+- Dropdown for sorting: Low Priority, Medium Priority, High Priority, Completed
+    -> On change, reload the list using jQuery AJAX with query parameters.
+- Add a checkbox on each task:
+    - When clicked -> Send PATCH request to toggle completed.
+
+--- q3/db.json ---
+{
+  "tasks": [
+    { "id": 1, "title": "Complete JavaScript assignment", "priority": "High", "completed": false },
+    { "id": 2, "title": "Buy notebooks", "priority": "Low", "completed": true },
+    { "id": 3, "title": "Revise DBMS notes", "priority": "Medium", "completed": false },
+    { "id": 4, "title": "Submit project report", "priority": "High", "completed": true },
+    { "id": 5, "title": "Clean the room", "priority": "Low", "completed": false },
+    { "id": 6, "title": "Practice coding problems", "priority": "Medium", "completed": true }
+  ]
+}
+
+--- q3/index.html ---
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Task Manager</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 30px; }
+    ul { list-style: none; padding: 0; width: 400px; }
+    li { border: 1px solid #ccc; padding: 8px; margin-bottom: 6px; }
+    .done { text-decoration: line-through; color: gray; }
+    .High { color: red; }
+    .Medium { color: orange; }
+    .Low { color: green; }
+    #message { color: red; }
+  </style>
+</head>
+<body>
+  <h2>Task Manager</h2>
+
+  <label for="filter">Show: </label>
+  <select id="filter">
+    <option value="all">All Tasks</option>
+    <option value="Low">Low Priority</option>
+    <option value="Medium">Medium Priority</option>
+    <option value="High">High Priority</option>
+    <option value="completed">Completed</option>
+  </select>
+
+  <p id="message"></p>
+  <ul id="taskList"></ul>
+
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
+
+--- q3/script.js ---
+// Q3 - Task manager using jQuery AJAX and query parameters
+// json-server is running on port 3003
+var url = "http://localhost:3003/tasks";
+
+// load the tasks, the query depends on the dropdown
+function loadTasks() {
+  var choice = $("#filter").val();
+  var query = "";
+
+  if (choice == "Low" || choice == "Medium" || choice == "High") {
+    query = "?priority=" + choice;        // example: /tasks?priority=High
+  } else if (choice == "completed") {
+    query = "?completed=true";            // /tasks?completed=true
+  }
+
+  $.ajax({
+    url: url + query,
+    type: "GET",
+    dataType: "json",
+    success: function (tasks) {
+      showTasks(tasks);
+    },
+    error: function () {
+      $("#message").text("Could not load tasks. Is json-server running?");
+    }
+  });
+}
+
+function showTasks(tasks) {
+  $("#message").text("");
+  $("#taskList").empty();
+
+  if (tasks.length == 0) {
+    $("#taskList").append("<li>No tasks found</li>");
+    return;
+  }
+
+  for (var i = 0; i < tasks.length; i++) {
+    var task = tasks[i];
+
+    var li = $("<li></li>");
+    var checkbox = $("<input type='checkbox'>");
+    checkbox.prop("checked", task.completed);
+    checkbox.attr("data-id", task.id);
+
+    var title = $("<span></span>").text(" " + task.title + " ");
+    if (task.completed) {
+      title.addClass("done");
+    }
+    var priority = $("<b></b>").text("(" + task.priority + ")").addClass(task.priority);
+
+    li.append(checkbox, title, priority);
+    $("#taskList").append(li);
+  }
+}
+
+// dropdown changed -> load again
+$("#filter").on("change", loadTasks);
+
+// checkbox clicked -> send PATCH to change completed
+// (the checkboxes are created later, so we use the list for the event)
+$("#taskList").on("change", "input[type=checkbox]", function () {
+  var id = $(this).attr("data-id");
+  var newValue = $(this).is(":checked");
+
+  $.ajax({
+    url: url + "/" + id,
+    type: "PATCH",
+    contentType: "application/json",
+    data: JSON.stringify({ completed: newValue }),
+    success: function () {
+      loadTasks();    // reload so the list matches the selected filter
+    },
+    error: function () {
+      $("#message").text("Could not update the task.");
+      loadTasks();
+    }
+  });
+});
+
+loadTasks();
+
+
+======================================================================
+Q4. Multi-API Dashboard (Fetch + Promise.all)
+======================================================================
+Your dashboard should display: Total users, Total orders, Total products.
+All come from different endpoints: /users, /orders, /products
+Requirements:
+- Use Fetch + Promise.all to load all 3 simultaneously.
+- While loading: Show placeholder skeletons.
+- If ANY API fails: Show dashboard with warning: "Some data could not be loaded." 
+
+--- q4/db.json ---
+{
+  "users": [
+    { "id": 1, "name": "Rahul Sharma", "email": "rahul@gmail.com" },
+    { "id": 2, "name": "Priya Singh", "email": "priya@gmail.com" },
+    { "id": 3, "name": "Amit Verma", "email": "amit@gmail.com" },
+    { "id": 4, "name": "Neha Gupta", "email": "neha@gmail.com" },
+    { "id": 5, "name": "Karan Mehta", "email": "karan@gmail.com" }
+  ],
+  "orders": [
+    { "id": 1, "userId": 1, "product": "Laptop", "amount": 55000 },
+    { "id": 2, "userId": 2, "product": "Headphones", "amount": 2500 },
+    { "id": 3, "userId": 1, "product": "Keyboard", "amount": 1200 },
+    { "id": 4, "userId": 3, "product": "Mobile Phone", "amount": 18000 },
+    { "id": 5, "userId": 4, "product": "Smart Watch", "amount": 4500 },
+    { "id": 6, "userId": 5, "product": "Mouse", "amount": 999 }
+  ],
+  "products": [
+    { "id": 1, "name": "Laptop", "price": 55000 },
+    { "id": 2, "name": "Mobile Phone", "price": 18000 },
+    { "id": 3, "name": "Headphones", "price": 2500 },
+    { "id": 4, "name": "Keyboard", "price": 1200 },
+    { "id": 5, "name": "Mouse", "price": 999 }
+  ]
+}
+
+--- q4/index.html ---
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 30px; }
+    .cards { display: flex; gap: 20px; }
+    .card { border: 1px solid #999; width: 180px; padding: 15px; text-align: center; }
+    .card h1 { margin: 10px 0 0 0; }
+    /* grey box shown while loading (skeleton) */
+    .skeleton { background: #ddd; color: #ddd; border-radius: 4px; animation: blink 1s infinite; }
+    @keyframes blink { 50% { opacity: 0.4; } }
+    #warning { color: red; font-weight: bold; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <h2>Admin Dashboard</h2>
+
+  <div class="cards">
+    <div class="card">
+      <p>Total Users</p>
+      <h1 id="users" class="skeleton">00</h1>
+    </div>
+    <div class="card">
+      <p>Total Orders</p>
+      <h1 id="orders" class="skeleton">00</h1>
+    </div>
+    <div class="card">
+      <p>Total Products</p>
+      <h1 id="products" class="skeleton">00</h1>
+    </div>
+  </div>
+
+  <p id="warning"></p>
+
+  <script src="script.js"></script>
+</body>
+</html>
+
+--- q4/script.js ---
+// Q4 - Dashboard using fetch and Promise.all
+// json-server is running on port 3004
+var base = "http://localhost:3004";
+
+// gets one endpoint. If it fails it returns null instead of stopping everything,
+// so the other two numbers can still be shown.
+function getData(endpoint) {
+  return fetch(base + endpoint)
+    .then(function (response) {
+      if (!response.ok) {
+        throw new Error("Bad response");
+      }
+      return response.json();
+    })
+    .catch(function (error) {
+      return null;
+    });
+}
+
+// show the number (or N/A) and remove the skeleton
+function showCount(id, data) {
+  var element = document.getElementById(id);
+  element.classList.remove("skeleton");
+  if (data == null) {
+    element.textContent = "N/A";
+  } else {
+    element.textContent = data.length;
+  }
+}
+
+// all 3 requests start together
+Promise.all([getData("/users"), getData("/orders"), getData("/products")])
+  .then(function (results) {
+    var users = results[0];
+    var orders = results[1];
+    var products = results[2];
+
+    showCount("users", users);
+    showCount("orders", orders);
+    showCount("products", products);
+
+    // if any one API failed
+    if (users == null || orders == null || products == null) {
+      document.getElementById("warning").textContent = "Some data could not be loaded.";
+    }
+  });
+
+
+======================================================================
+Q5. College Timetable Viewer (Fetch + Dynamic Rendering)
+======================================================================
+Endpoints: /timetable?day=Monday
+Requirements:
+- Dropdown for weekdays.
+- On change -> fetch timetable and render: Subject name, Faculty, Time.
+- If no classes: Show message: "No classes today." 
+
+--- q5/db.json ---
+{
+  "timetable": [
+    { "id": 1, "day": "Monday", "subject": "Data Structures", "faculty": "Dr. R. K. Sharma", "time": "9:00 - 10:00" },
+    { "id": 2, "day": "Monday", "subject": "Database Management", "faculty": "Prof. A. Singh", "time": "10:00 - 11:00" },
+    { "id": 3, "day": "Monday", "subject": "Web Technology", "faculty": "Ms. N. Gupta", "time": "11:30 - 12:30" },
+    { "id": 4, "day": "Tuesday", "subject": "Operating Systems", "faculty": "Dr. S. Verma", "time": "9:00 - 10:00" },
+    { "id": 5, "day": "Tuesday", "subject": "Computer Networks", "faculty": "Prof. M. Khan", "time": "10:00 - 11:00" },
+    { "id": 6, "day": "Wednesday", "subject": "Software Engineering", "faculty": "Dr. P. Mishra", "time": "9:00 - 10:00" },
+    { "id": 7, "day": "Wednesday", "subject": "Data Structures Lab", "faculty": "Dr. R. K. Sharma", "time": "11:00 - 1:00" },
+    { "id": 8, "day": "Thursday", "subject": "Database Management", "faculty": "Prof. A. Singh", "time": "9:00 - 10:00" },
+    { "id": 9, "day": "Thursday", "subject": "Web Technology Lab", "faculty": "Ms. N. Gupta", "time": "10:00 - 12:00" },
+    { "id": 10, "day": "Friday", "subject": "Computer Networks", "faculty": "Prof. M. Khan", "time": "9:00 - 10:00" },
+    { "id": 11, "day": "Friday", "subject": "Operating Systems", "faculty": "Dr. S. Verma", "time": "10:00 - 11:00" }
+  ]
+}
+
+--- q5/index.html ---
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>College Timetable</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 30px; }
+    table { border-collapse: collapse; width: 550px; margin-top: 15px; }
+    th, td { border: 1px solid #999; padding: 8px; text-align: left; }
+    th { background: #eee; }
+    #message { margin-top: 15px; color: red; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h2>College Timetable</h2>
+
+  <label for="day">Select day: </label>
+  <select id="day">
+    <option value="">-- Select Day --</option>
+    <option value="Monday">Monday</option>
+    <option value="Tuesday">Tuesday</option>
+    <option value="Wednesday">Wednesday</option>
+    <option value="Thursday">Thursday</option>
+    <option value="Friday">Friday</option>
+    <option value="Saturday">Saturday</option>
+  </select>
+
+  <p id="message"></p>
+  <table id="timetable" style="display:none">
+    <thead>
+      <tr><th>Subject</th><th>Faculty</th><th>Time</th></tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+
+  <script src="script.js"></script>
+</body>
+</html>
+
+--- q5/script.js ---
+// Q5 - Timetable viewer using fetch
+// json-server is running on port 3005
+var url = "http://localhost:3005/timetable";
+
+var dropdown = document.getElementById("day");
+var message = document.getElementById("message");
+var table = document.getElementById("timetable");
+var tableBody = document.getElementById("tableBody");
+
+dropdown.addEventListener("change", function () {
+  var day = dropdown.value;
+
+  tableBody.innerHTML = "";
+  message.textContent = "";
+  table.style.display = "none";
+
+  // nothing selected
+  if (day == "") {
+    return;
+  }
+
+  fetch(url + "?day=" + day)
+    .then(function (response) {
+      if (!response.ok) {
+        throw new Error("Request failed");
+      }
+      return response.json();
+    })
+    .then(function (classes) {
+      // no classes on this day
+      if (classes.length == 0) {
+        message.textContent = "No classes today.";
+        return;
+      }
+
+      table.style.display = "table";
+      for (var i = 0; i < classes.length; i++) {
+        var row = document.createElement("tr");
+        row.innerHTML = "<td></td><td></td><td></td>";
+        row.cells[0].textContent = classes[i].subject;
+        row.cells[1].textContent = classes[i].faculty;
+        row.cells[2].textContent = classes[i].time;
+        tableBody.appendChild(row);
+      }
+    })
+    .catch(function (error) {
+      message.textContent = "Could not load the timetable. Is json-server running?";
+    });
+});
+
+
+======================================================================
+Q6. User Registration With Duplicate Check (Axios + GET + POST)
+======================================================================
+Create a registration form:
+- Before POST: Check if email already exists using GET /users?email=abc@gmail.com.
+- If exists -> Show: "Email already registered."
+- Otherwise -> Submit using Axios POST.
+
+--- q6/db.json ---
+{
+  "users": [
+    { "id": 1, "name": "Rahul Sharma", "email": "rahul@gmail.com", "password": "rahul1234" },
+    { "id": 2, "name": "Priya Singh", "email": "priya@gmail.com", "password": "priya1234" },
+    { "id": 3, "name": "Amit Verma", "email": "amit@gmail.com", "password": "amit1234" },
+    { "id": 4, "name": "Neha Gupta", "email": "neha@gmail.com", "password": "neha1234" },
+    { "id": 5, "name": "Karan Mehta", "email": "abc@gmail.com", "password": "karan1234" }
+  ]
+}
+
+--- q6/index.html ---
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Registration</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 30px; }
+    form { width: 300px; }
+    input { width: 100%; padding: 7px; margin: 5px 0 12px 0; box-sizing: border-box; }
+    button { padding: 8px 20px; }
+    #message { margin-top: 15px; font-weight: bold; }
+    .red { color: red; }
+    .green { color: green; }
+  </style>
+</head>
+<body>
+  <h2>User Registration</h2>
+
+  <form id="regForm">
+    <label for="name">Name</label>
+    <input type="text" id="name">
+
+    <label for="email">Email</label>
+    <input type="text" id="email">
+
+    <label for="password">Password</label>
+    <input type="password" id="password">
+
+    <button type="submit">Register</button>
+  </form>
+
+  <p id="message"></p>
+
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.8/dist/axios.min.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
+
+--- q6/script.js ---
+// Q6 - Registration with duplicate email check using Axios (GET + POST)
+// json-server is running on port 3006
+var url = "http://localhost:3006/users";
+
+var form = document.getElementById("regForm");
+var message = document.getElementById("message");
+
+function showMessage(text, color) {
+  message.textContent = text;
+  message.className = color;
+}
+
+form.addEventListener("submit", function (event) {
+  event.preventDefault();   // do not reload the page
+
+  var name = document.getElementById("name").value.trim();
+  var email = document.getElementById("email").value.trim().toLowerCase();
+  var password = document.getElementById("password").value;
+
+  if (name == "" || email == "" || password == "") {
+    showMessage("Please fill all the fields.", "red");
+    return;
+  }
+
+  // step 1: check if the email already exists  ->  GET /users?email=abc@gmail.com
+  axios.get(url + "?email=" + encodeURIComponent(email))
+    .then(function (response) {
+
+      if (response.data.length > 0) {
+        // email is already there
+        showMessage("Email already registered.", "red");
+        return;
+      }
+
+      // step 2: email is new, so save the user using POST
+      return axios.post(url, { name: name, email: email, password: password })
+        .then(function () {
+          showMessage("Registration successful!", "green");
+          form.reset();
+        });
+    })
+    .catch(function (error) {
+      showMessage("Something went wrong. Is json-server running?", "red");
+    });
+});
