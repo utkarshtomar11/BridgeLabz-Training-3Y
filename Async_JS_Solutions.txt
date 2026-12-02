@@ -1,0 +1,196 @@
+// coffee.js
+function step(message) {
+    return new Promise((resolve, reject) => {
+        setTimeout(() => {
+            if (Math.random() < 0.1) reject(new Error(message + ' failed'));
+            else { console.log(message); resolve(); }
+        }, 1500);
+    });
+}
+const boilWater = () => step('Water boiled');
+const brewCoffee = () => step('Coffee brewed');
+const pourCoffee = () => step('Coffee poured');
+boilWater().then(brewCoffee).then(pourCoffee)
+    .then(() => console.log('Coffee ready for the team!'))
+    .catch(error => console.log(error.message));
+
+
+// scheduler.js
+console.log('Start');
+setTimeout(() => console.log('Macrotask'), 0);
+Promise.resolve().then(() => console.log('Microtask'));
+console.log('Synchronous task');
+console.log('End');
+// Synchronous code runs first, then microtasks, then macrotasks.
+
+
+// bug-tracker.js
+function getBugs() {
+    return new Promise((resolve, reject) => {
+        setTimeout(() => {
+            const failed = Math.random() < 0.3;
+            if (failed) reject(new Error('API failure'));
+            else resolve(['UI glitch', 'API timeout', 'Login failure']);
+        }, 1000);
+    });
+}
+getBugs().then(bugs => console.table(bugs))
+    .catch(error => console.log(error.message));
+
+
+// deployment.js
+function server(name, delay) {
+    return new Promise((resolve, reject) => {
+        setTimeout(() => {
+            if (Math.random() < 0.1) reject(new Error(name + ' failed'));
+            else resolve(name);
+        }, delay);
+    });
+}
+const servers = [server('Server A', 2000), server('Server B', 3000)];
+Promise.all(servers)
+    .then(() => console.log('Deployment completed for all servers'))
+    .catch(error => console.log(error.message));
+Promise.race(servers)
+    .then(name => console.log('Fastest response:', name))
+    .catch(error => console.log(error.message));
+
+
+// build-pipeline.js
+function stage(name, callback) {
+    setTimeout(() => { console.log(name); callback(); }, 1000);
+}
+function callbackPipeline(done) {
+    stage('Design', () => {
+        stage('Build', () => {
+            stage('Test', () => {
+                stage('Deploy', () => {
+                    stage('Celebrate', done);
+                });
+            });
+        });
+    });
+}
+function asyncStage(name) {
+    return new Promise(resolve => stage(name, resolve));
+}
+async function asyncPipeline() {
+    await asyncStage('Design');
+    await asyncStage('Build');
+    await asyncStage('Test');
+    await asyncStage('Deploy');
+    await asyncStage('Celebrate');
+}
+// Async/await avoids deep nesting and makes the sequence easier to read.
+callbackPipeline(() => asyncPipeline().catch(console.error));
+
+
+// products.js
+async function loadProducts() {
+    try {
+        const response = await fetch('https://fakestoreapi.com/products');
+        if (!response.ok) throw new Error('Request failed');
+        const products = await response.json();
+        products.forEach(product => {
+            console.log('Product:', product.title);
+            console.log('Price: $' + product.price);
+            console.log('Image:', product.image);
+        });
+    } catch (error) {
+        console.log('Failed to load products. Please try again.');
+    }
+}
+loadProducts();
+
+
+// lazy-loader.js
+const failedModule = Math.floor(Math.random() * 3);
+function load(name, delay, index) {
+    return new Promise((resolve, reject) => {
+        setTimeout(() => {
+            if (index === failedModule) reject(name + ' Failed');
+            else resolve(name + ' Loaded');
+        }, delay);
+    });
+}
+const loadProfile = () => load('Profile', 2000, 0);
+const loadPosts = () => load('Posts', 1500, 1);
+const loadMessages = () => load('Messages', 1000, 2);
+const start = Date.now();
+Promise.allSettled([loadProfile(), loadPosts(), loadMessages()])
+    .then(results => {
+        results.forEach(result => console.log(result.status,
+            result.status === 'fulfilled' ? result.value : result.reason));
+        console.log('Total time:', Date.now() - start, 'ms');
+    });
+
+
+// order-retry.js
+function submitOrder() {
+    return new Promise((resolve, reject) => {
+        setTimeout(() => {
+            if (Math.random() < 0.5) reject(new Error('Failed'));
+            else resolve('Success');
+        }, 1000);
+    });
+}
+async function processOrder() {
+    for (let i = 1; i <= 3; i++) {
+        try {
+            await submitOrder();
+            console.log(`Attempt ${i}: Success`);
+            return;
+        } catch (error) {
+            console.log(`Attempt ${i}: Failed`);
+        }
+    }
+    throw new Error('Order could not be processed');
+}
+async function main() {
+    try { await processOrder(); }
+    catch (error) { console.log(error.message); }
+}
+main();
+
+
+// event-loop.js
+// Predicted: Script start, Script end, Promise callback, Timeout callback.
+console.log('Script start');
+setTimeout(() => console.log('Timeout callback'), 0);
+Promise.resolve().then(() => console.log('Promise callback'));
+console.log('Script end');
+// Promise microtasks are drained after synchronous code and before timer tasks.
+
+
+// delivery.js
+function deliveryStep(message) {
+    return new Promise((resolve, reject) => {
+        const delay = 1000 + Math.floor(Math.random() * 1001);
+        // The timer schedules a task without blocking synchronous code.
+        setTimeout(() => {
+            if (Math.random() < 0.1) reject(new Error(message));
+            else { console.log(message); resolve(); }
+        }, delay);
+    });
+}
+const takeOrder = () => deliveryStep('Step 1: Order taken');
+const prepare = () => deliveryStep('Step 2: Food prepared');
+const pack = () => deliveryStep('Step 3: Package ready');
+const dispatch = () => deliveryStep('Step 4: Out for delivery');
+const deliver = () => deliveryStep('Delivery completed!');
+async function runPipeline() {
+    console.log('Start Pipeline');
+    try {
+        // Await pauses only this async function. Promise settlement schedules
+        // its continuation as a microtask, so stages execute sequentially.
+        await takeOrder();
+        await prepare();
+        await pack();
+        await dispatch();
+        await deliver();
+    } catch (error) {
+        // Rejection skips remaining stages and transfers control here.
+        console.log('Pipeline failed!');
+    }
+}
+runPipeline();
