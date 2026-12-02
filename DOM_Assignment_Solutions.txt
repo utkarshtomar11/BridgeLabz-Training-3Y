@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Product List</title>
+    <style>
+        body { font-family: Arial, sans-serif; }
+    </style>
+</head>
+<body>
+    <input id="product" placeholder="Product name">
+    <button id="add">Add</button>
+    <ul id="list"></ul>
+    <script>
+        const product = document.getElementById("product");
+        const list = document.getElementById("list");
+        let editing = null;
+
+        function saveEdit() {
+            if (!editing) return;
+            const input = editing.querySelector("input");
+            const name = editing.querySelector("span");
+            name.textContent = input.value.trim() || name.textContent;
+            name.hidden = false;
+            input.remove();
+            editing.querySelector(".edit").textContent = "Edit";
+            editing = null;
+        }
+
+        document.getElementById("add").onclick = () => {
+            if (!product.value.trim()) return;
+            const item = document.createElement("li");
+            item.innerHTML = '<span></span> <button class="edit">Edit</button> <button class="delete">Delete</button>';
+            item.querySelector("span").textContent = product.value.trim();
+            list.appendChild(item);
+            product.value = "";
+        };
+
+        // Handle all edit and delete buttons through the parent list.
+        list.addEventListener("click", event => {
+            const item = event.target.closest("li");
+            if (!item) return;
+
+            if (event.target.matches(".delete")) {
+                if (editing === item) editing = null;
+                item.remove();
+            } else if (event.target.matches(".edit")) {
+                if (editing === item) {
+                    saveEdit();
+                    return;
+                }
+                saveEdit();
+                editing = item;
+                const name = item.querySelector("span");
+                const input = document.createElement("input");
+                input.value = name.textContent;
+                name.hidden = true;
+                name.after(input);
+                event.target.textContent = "Save";
+                input.focus();
+                input.select();
+                input.addEventListener("keydown", e => {
+                    if (e.key === "Enter") saveEdit();
+                });
+            }
+        });
+
+        // Save when the user clicks outside the edited item.
+        document.addEventListener("click", event => {
+            if (editing && !editing.contains(event.target)) saveEdit();
+        }, true);
+    </script>
+</body>
+</html>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Character Counter</title>
+    <style>
+        body { font-family: Arial; }
+        #counter { background: #333; color: white; padding: 8px; width: fit-content; }
+    </style>
+</head>
+<body>
+    <textarea id="text" rows="5" cols="40" maxlength="100"></textarea>
+    <p id="counter">100 characters remaining</p>
+    <button id="reset">Reset</button>
+    <script>
+        const text = document.getElementById("text");
+        const counter = document.getElementById("counter");
+
+        function updateCounter() {
+            text.value = text.value.slice(0, 100);
+            const remaining = 100 - text.value.length;
+            counter.textContent = remaining + " characters remaining";
+            counter.style.color = remaining === 0 ? "red" :
+                remaining <= 20 ? "yellow" : "white";
+        }
+
+        // Block additional input at the limit, but allow deletion and replacement.
+        text.addEventListener("beforeinput", event => {
+            const selected = text.selectionEnd - text.selectionStart;
+            if (event.inputType.startsWith("insert") &&
+                text.value.length - selected >= 100) {
+                event.preventDefault();
+            }
+        });
+
+        text.addEventListener("input", updateCounter);
+        document.getElementById("reset").onclick = () => {
+            text.value = "";
+            updateCounter();
+            text.focus();
+        };
+    </script>
+</body>
+</html>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Multi-Step Form</title>
+    <style>
+        body { font-family: Arial, sans-serif; }
+    </style>
+</head>
+<body>
+    <form id="form" novalidate>
+        <div class="step">
+            <label>Name <input id="name" type="text"></label>
+        </div>
+        <div class="step" hidden>
+            <label>Email <input id="email" type="email"></label>
+        </div>
+        <div class="step" hidden>
+            <label>Password <input id="password" type="password"></label>
+        </div>
+        <p id="error" style="color:red"></p>
+        <button type="button" id="back" hidden>Back</button>
+        <button type="submit" id="next">Next</button>
+    </form>
+    <pre id="summary"></pre>
+    <script>
+        const form = document.getElementById("form");
+        const steps = document.querySelectorAll(".step");
+        const name = document.getElementById("name");
+        const email = document.getElementById("email");
+        const password = document.getElementById("password");
+        const back = document.getElementById("back");
+        const next = document.getElementById("next");
+        const error = document.getElementById("error");
+        let current = 0;
+
+        function showStep() {
+            steps.forEach((step, index) => step.hidden = index !== current);
+            back.hidden = current === 0;
+            next.textContent = current === 2 ? "Submit" : "Next";
+            error.textContent = "";
+        }
+
+        function validate() {
+            if (current === 0 && !name.value.trim()) return "Enter your name.";
+            if (current === 1 && (!email.value.trim() || !email.validity.valid)) {
+                return "Enter a valid email.";
+            }
+            if (current === 2 && password.value.length < 6) {
+                return "Password must have at least 6 characters.";
+            }
+            return "";
+        }
+
+        form.addEventListener("submit", event => {
+            event.preventDefault();
+            error.textContent = validate();
+            if (error.textContent) return;
+
+            if (current < 2) {
+                current++;
+                showStep();
+            } else {
+                form.hidden = true;
+                // Mask the password in the summary.
+                document.getElementById("summary").textContent =
+                    `Name: ${name.value.trim()}\nEmail: ${email.value}\nPassword: ${"*".repeat(password.value.length)}`;
+            }
+        });
+
+        back.onclick = () => {
+            if (current > 0) current--;
+            showStep();
+        };
+    </script>
+</body>
+</html>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Theme Switcher</title>
+    <style>
+        body { font-family: Arial; padding: 20px; }
+        .light { background: white; color: black; }
+        .dark { background: #222; color: white; }
+        .blue { background: #1257a6; color: white; }
+    </style>
+</head>
+<body>
+    <h2>Theme Switcher</h2>
+    <button data-value="light">Light</button>
+    <button data-value="dark">Dark</button>
+    <button data-value="blue">Blue</button>
+    <script>
+        function changeTheme(theme) {
+            document.body.setAttribute("class", theme);
+            document.body.setAttribute("data-theme", theme);
+        }
+
+        document.querySelectorAll("button[data-value]").forEach(button => {
+            button.addEventListener("click", () => {
+                changeTheme(button.getAttribute("data-value"));
+            });
+        });
+
+        changeTheme("light");
+    </script>
+</body>
+</html>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Image Gallery</title>
+    <style>
+        #gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 750px; }
+        #gallery img { width: 100%; cursor: pointer; }
+        #modal { position: fixed; inset: 0; background: #000b; display: flex; align-items: center; justify-content: center; }
+        #modal[hidden] { display: none; }
+        #preview { width: min(800px, 85vw); max-height: 85vh; object-fit: contain; }
+    </style>
+</head>
+<body>
+    <div id="gallery"></div>
+    <div id="modal" hidden>
+        <img id="preview" alt="Large preview">
+    </div>
+    <script>
+        const gallery = document.getElementById("gallery");
+        const modal = document.getElementById("modal");
+        const preview = document.getElementById("preview");
+        const colors = ["#87ceeb", "#ffc078", "#b2f2bb", "#b197fc", "#ffa8a8", "#74c0fc"];
+
+        // Create six scalable sample images without external image files.
+        colors.forEach((color, index) => {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500">
+                <rect width="800" height="500" fill="${color}"/>
+                <circle cx="${120 + index * 100}" cy="100" r="55" fill="#fff4b0"/>
+                <path d="M0 500 L250 150 L450 500 Z" fill="#426b52"/>
+                <path d="M200 500 L550 180 L800 500 Z" fill="#2d5140"/>
+            </svg>`;
+            const image = document.createElement("img");
+            image.src = "data:image/svg+xml," + encodeURIComponent(svg);
+            image.alt = "Image " + (index + 1);
+            gallery.appendChild(image);
+        });
+
+        gallery.addEventListener("click", event => {
+            if (event.target.tagName === "IMG") {
+                preview.src = event.target.src;
+                modal.hidden = false;
+            }
+        });
+
+        modal.addEventListener("click", () => modal.hidden = true);
+        preview.addEventListener("click", event => event.stopPropagation());
+    </script>
+</body>
+</html>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Student Table Filter</title>
+    <style>
+        body { font-family: Arial, sans-serif; }
+    </style>
+</head>
+<body>
+    <input id="search" placeholder="Search students">
+    <table border="1" cellpadding="8">
+        <thead>
+            <tr><th>Name</th><th>Branch</th><th>CGPA</th></tr>
+        </thead>
+        <tbody id="students">
+            <tr><td>Aman</td><td>CSE</td><td>8.5</td></tr>
+            <tr><td>Riya</td><td>ECE</td><td>9.1</td></tr>
+            <tr><td>Rahul</td><td>ME</td><td>7.8</td></tr>
+            <tr><td>Neha</td><td>CSE</td><td>8.9</td></tr>
+        </tbody>
+    </table>
+    <p id="message" hidden>No results found</p>
+    <script>
+        const search = document.getElementById("search");
+        const rows = document.querySelectorAll("#students tr");
+        const message = document.getElementById("message");
+
+        search.addEventListener("input", () => {
+            const query = search.value.trim().toLowerCase();
+            let count = 0;
+            rows.forEach(row => {
+                const matches = row.textContent.toLowerCase().includes(query);
+                row.hidden = !matches;
+                if (matches) count++;
+            });
+            message.hidden = count !== 0;
+        });
+    </script>
+</body>
+</html>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Mouse Coordinates</title>
+    <style>
+        #box { width: 400px; height: 400px; border: 1px solid black; position: relative; overflow: hidden; }
+        .dot { width: 10px; height: 10px; background: red; border-radius: 50%; position: absolute; transform: translate(-50%, -50%); pointer-events: none; }
+    </style>
+</head>
+<body>
+    <div id="box"></div>
+    <p id="coordinates">Move the mouse inside the box</p>
+    <script>
+        const box = document.getElementById("box");
+        const coordinates = document.getElementById("coordinates");
+
+        box.addEventListener("mousemove", event => {
+            coordinates.textContent = `clientX: ${event.clientX}, clientY: ${event.clientY}`;
+        });
+
+        box.addEventListener("dblclick", event => {
+            const rect = box.getBoundingClientRect();
+            const dot = document.createElement("div");
+            dot.className = "dot";
+            // Convert viewport coordinates to box-relative coordinates.
+            dot.style.left = event.clientX - rect.left - box.clientLeft + "px";
+            dot.style.top = event.clientY - rect.top - box.clientTop + "px";
+            box.appendChild(dot);
+        });
+    </script>
+</body>
+</html>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Custom Dropdown</title>
+    <style>
+        #dropdown { display: inline-block; position: relative; }
+        #options { position: absolute; background: white; border: 1px solid #ccc; width: 100%; }
+        #options button { display: block; width: 100%; }
+    </style>
+</head>
+<body>
+    <div id="dropdown">
+        <button id="toggle" type="button" aria-expanded="false">Select Branch</button>
+        <div id="options" hidden>
+            <button type="button">CSE</button>
+            <button type="button">ECE</button>
+            <button type="button">ME</button>
+        </div>
+    </div>
+    <script>
+        const dropdown = document.getElementById("dropdown");
+        const toggle = document.getElementById("toggle");
+        const options = document.getElementById("options");
+
+        function setOpen(open) {
+            options.hidden = !open;
+            toggle.setAttribute("aria-expanded", String(open));
+        }
+
+        toggle.addEventListener("click", () => setOpen(options.hidden));
+        options.addEventListener("click", event => {
+            if (event.target.tagName === "BUTTON") {
+                toggle.textContent = event.target.textContent;
+                setOpen(false);
+            }
+        });
+
+        // The true argument enables the capturing phase.
+        document.addEventListener("click", event => {
+            if (!dropdown.contains(event.target)) setOpen(false);
+        }, true);
+    </script>
+</body>
+</html>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Form Validation</title>
+    <style>
+        small { color: red; }
+    </style>
+</head>
+<body>
+    <form id="form" novalidate>
+        <label>Name <input id="name" type="text"></label>
+        <small id="nameError"></small><br><br>
+        <label>Email <input id="email" type="email"></label>
+        <small id="emailError"></small><br><br>
+        <label>Password <input id="password" type="password"></label>
+        <small id="passwordError"></small><br><br>
+        <button type="submit">Submit</button>
+    </form>
+    <p id="message" style="color:green"></p>
+    <script>
+        const form = document.getElementById("form");
+        const fields = ["name", "email", "password"];
+        const message = document.getElementById("message");
+
+        function validate(field) {
+            const value = document.getElementById(field).value;
+            let error = "";
+            if (field === "name" && !value.trim()) error = "Name is required.";
+            if (field === "email" && (!value.trim() || !value.includes("@"))) {
+                error = "Email must contain @.";
+            }
+            if (field === "password" && value.length < 6) {
+                error = "Password must have at least 6 characters.";
+            }
+            document.getElementById(field + "Error").textContent = error;
+            return error === "";
+        }
+
+        fields.forEach(field => {
+            document.getElementById(field).addEventListener("input", () => {
+                validate(field);
+                message.textContent = "";
+            });
+        });
+
+        form.addEventListener("submit", event => {
+            // Prevent navigation because this is a client-side demo.
+            event.preventDefault();
+            const valid = fields.map(validate).every(Boolean);
+            message.textContent = valid ? "Form Submitted Successfully" : "";
+        });
+    </script>
+</body>
+</html>
